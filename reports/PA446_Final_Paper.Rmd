@@ -1,0 +1,1241 @@
+---
+title: Unequal Service? Examining Sanitation Complaint Resolution Times Across Chicago
+  Communities
+author: "Pablo R Valenzuela"
+date: "2026-12-05"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    theme: flatly
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+```
+
+
+# Introduction
+
+Chicago's 311 system allows residents to report non emergency
+service needs, including sanitation related concerns. Timely
+responses to these requests are important for maintaining
+public health, neighborhood conditions and confidence in
+local government services.
+
+This project examines whether sanitation related 311 service
+requests experience differences in closure times across
+Chicago's community areas.
+
+The analysis uses publicly available administrative data
+from the Chicago Data Portal to examine geographic patterns
+in service requests and identify factors associated with
+timely closure.
+
+## Research Question
+
+Do sanitation related 311 service requests receive similar
+response times across Chicago community areas, or do
+certain communities experience longer delays?
+
+## Project Objectives
+
+1. Examine the distribution of sanitation related 311
+   service requests across Chicago community areas.
+
+2. Compare service request closure times across communities.
+
+3. Identify geographic patterns in timely service closure.
+
+4. Develop and compare two decision tree classification
+   models predicting whether requests are closed within
+   seven days.
+
+5. Discuss the implications of the findings for equitable
+   public service delivery.
+   
+
+# Data Acquisition
+
+The data for this project are obtained from the City of
+Chicago Data Portal, which provides publicly available
+administrative records of 311 service requests.
+
+The dataset includes information on service request types,
+creation dates, closure dates, request status and geographic
+locations.
+
+Data are accessed using the Chicago Data Portal API, allowing
+the analysis to retrieve relevant records without downloading
+the entire dataset.
+
+## Exploring Sanitation-Related Service Requests
+
+
+```{r loading packages}
+
+library(dplyr)
+library(jsonlite)
+```
+
+
+
+
+```{r explore request types}
+
+# Chicago 311 Service Requests API
+base_url <- "https://data.cityofchicago.org/resource/v6vf-nfxy.json"
+
+# Retrieve the first 1,000 observations
+test <- readRDS("../data/311_initial_sample.rds")
+
+# Identify sanitation-related service requests
+sanitation_sample <- test %>%
+  filter(grepl(
+    "sanitation|garbage|trash|refuse|dump|waste",
+    sr_type,
+    ignore.case = TRUE
+  ))
+
+# Count requests by category
+sanitation_sample %>%
+  count(sr_type, sort = TRUE)
+
+```
+
+
+# Data Cleaning and Preparation
+
+My analysis focuses on three sanitation related 311 service
+request categories: Fly Dumping Complaints, Missed Garbage
+Pick-Up Complaints and Sanitation Code Violations.
+
+The dataset included 72,819 service requests submitted during
+2024 and 2025.
+
+To prepare the data for analysis, request creation and closure
+dates were converted into date-time variables. The analysis
+was restricted to completed requests with valid dates and
+community area information.
+
+After applying these criteria/filters, 72,562 observations remained,
+representing approximately 99.65% of the original dataset.
+
+Resolution time was calculated as the difference between the
+request closure date and creation date, measured in days.
+
+## Excluded Observations
+
+Of the 72,819 original service requests, 177 were canceled
+and 76 remained open. An additional four completed requests
+lacked community-area information necessary for geographic
+analysis.
+
+After excluding these 257 observations, the final analytical
+dataset contained 72,562 completed requests.
+
+No completed requests were missing creation or closure dates.
+These exclusions ensured that the analysis included only
+completed requests with sufficient information to calculate
+closure times and compare Chicago community areas.
+
+Resolution time was calculated as the difference between the
+request closure date and creation date, measured in days.
+
+```{r load cleaned data}
+
+# Load cleaned sanitation dataset
+sanitation_clean <- readRDS(
+  "../data/311_sanitation_clean.rds"
+)
+
+# Confirm dataset dimensions
+dim(sanitation_clean)
+
+```
+### Adding My Descriptive Statistics
+
+```{r resolution summary}
+
+# Summarize sanitation complaint closure times
+summary(sanitation_clean$resolution_days)
+
+```
+
+
+## Preliminary Findings
+
+The analysis includes 72,562 completed sanitation related
+service requests with valid geographic information.
+
+The average recorded closure time was approximately 12.52
+days, while the median was approximately 3.70 days.
+
+The difference between the mean and median suggests that
+the distribution of closure times is right-skewed, with
+some requests remaining open substantially longer than
+others.
+
+Approximately 12.9% of completed requests took longer
+than 30 days to close, while approximately 1.8% took
+longer than 90 days.
+
+These preliminary findings suggest that although most
+sanitation requests were closed relatively quickly,
+a smaller proportion experienced substantially longer
+closure times.
+
+Further analysis will examine whether these differences
+vary across Chicago community areas and sanitation
+complaint categories.
+
+
+
+
+# Descriptive Analysis and Visualizations
+
+This section examines differences in sanitation complaint
+closure times across service categories and Chicago
+community areas.
+
+Because the distribution of closure times is right skewed,
+I'll be using median closure times are used as the primary measure of
+typical service response.
+
+
+
+## Closure Times by Sanitation Complaint Type
+
+
+
+```{r closure-by-type, fig.width=9, fig.height=5}
+
+library(ggplot2)
+
+# Calculate median closure time by complaint type
+
+closure_by_type <- sanitation_clean %>%
+  group_by(SR_TYPE) %>%
+  summarise(
+    median_days = median(resolution_days),
+    .groups = "drop"
+  )
+
+# Create a bar chart
+
+ggplot(
+  closure_by_type,
+  aes(
+    x = reorder(SR_TYPE, median_days),
+    y = median_days
+  )
+) +
+  geom_col(fill = "#7851A9") +
+  geom_text(
+    aes(label = round(median_days, 1)),
+    hjust = -0.2,
+    size = 4
+  ) +
+  coord_flip() +
+  labs(
+    title = "Median Sanitation Complaint Closure Time",
+    subtitle = "Chicago 311 Service Requests, 2024–2025",
+    x = "Complaint Type",
+    y = "Median Closure Time (Days)",
+    caption = "Source: Chicago Data Portal"
+  ) +
+  theme_minimal() +
+  expand_limits(y = max(closure_by_type$median_days) * 1.15)
+
+```
+
+
+### Interpretation of Complaint Type
+
+
+The analysis indicates differences in median closure times across sanitation complaint
+categories. Fly dumping complaints had the longest median closure time at approximately 4.7
+days, followed by sanitation code violations at 3.9 days and missed garbage pick-up complaints
+at 2.2 days. 
+
+These differences may reflect variations in the operational requirements
+associated with each service type. For example, fly dumping complaints may require additional
+cleanup resources, while sanitation code violations may involve inspection or enforcement
+procedures. However, the available data do not establish the specific reasons for these
+differences. Overall, the findings suggest that complaint type should be considered when
+evaluating geographic differences in service closure times.
+
+
+
+## Closure Times Across Chicago Community Areas
+
+To examine geographic differences in sanitation service
+delivery, median closure times were calculated for each
+Chicago community area.
+
+The analysis uses median closure times to reduce the
+influence of unusually long running/pending requests.
+
+
+
+```{r closure by community, fig.width=10, fig.height=7}
+
+# Calculate median closure times by community area
+closure_by_community <- sanitation_clean %>%
+  group_by(COMMUNITY_AREA) %>%
+  summarise(
+    requests = n(),
+    median_days = median(resolution_days),
+    .groups = "drop"
+  ) %>%
+  filter(requests >= 100) %>%
+  arrange(desc(median_days))
+
+# Display the 15 communities with longest median closure times
+top_communities <- closure_by_community %>%
+  slice_head(n = 15)
+
+
+# Official Chicago community area names
+
+community_names <- c(
+  "29" = "North Lawndale",
+  "27" = "East Garfield Park",
+  "26" = "West Garfield Park",
+  "28" = "Near West Side",
+  "31" = "Lower West Side",
+  "37" = "Fuller Park",
+  "25" = "Austin",
+  "51" = "South Deering",
+  "43" = "South Shore",
+  "42" = "Woodlawn",
+  "46" = "South Chicago",
+  "40" = "Washington Park",
+  "48" = "Calumet Heights",
+  "68" = "Englewood",
+  "64" = "Clearing"
+)
+
+# Add community area names
+top_communities <- top_communities %>%
+  mutate(
+    community_name = community_names[
+      as.character(COMMUNITY_AREA)
+    ]
+  )
+
+# Create visualization
+ggplot(
+  top_communities,
+aes(
+  x = reorder(community_name, median_days),
+  y = median_days
+)
+) +
+  geom_col(fill = "#7851A9") +
+  geom_text(
+    aes(label = round(median_days, 1)),
+    hjust = -0.2,
+    size = 3.5
+  ) +
+  coord_flip() +
+  labs(
+    title = "Community Areas with Longest Median Closure Times",
+    subtitle = "Chicago Sanitation Complaints, 2024–2025",
+    x = "Community Area",
+    y = "Median Closure Time (Days)",
+    caption = "Source: Chicago Data Portal"
+  ) +
+  theme_minimal() +
+  expand_limits(
+    y = max(top_communities$median_days) * 1.15
+  )
+
+```
+
+
+### Interpretation of Geographic Differences
+
+
+The analysis reveals substantial geographic differences in sanitation complaint closure times
+across Chicago community areas. North Lawndale recorded the longest median closure time at
+approximately 41.9 days, followed by East Garfield Park (34.7 days) and West Garfield Park
+(30.7 days). These values considerably exceed the overall median of approximately 3.7 days.
+The concentration of longer closure times in several geographically adjacent communities
+suggests that service delivery patterns may vary across the city. However, these differences
+should not automatically be interpreted as evidence of inequitable resource allocation, as
+complaint type, service complexity and other operational factors may influence closure times.
+Further analysis is needed to determine whether geographic differences persist after
+accounting for complaint characteristics.
+
+
+
+## Timely Closure of Sanitation Complaints
+
+To further examine geographic differences in sanitation
+service delivery, this analysis calculates the percentage
+of completed complaints closed within seven days.
+
+A seven day threshold is used as an analytical benchmark
+for comparing closure times across communities. It does
+not necessarily represent an official City of Chicago
+service standard.
+
+Higher percentages indicate that a greater proportion
+of completed complaints were closed within seven days.
+
+
+
+```{r seven day-closure}
+
+# Create binary outcome for timely closure
+
+sanitation_clean <- sanitation_clean %>%
+  mutate(
+    quick_resolve = if_else(
+      resolution_days <= 7,
+      1L,
+      0L
+    )
+  )
+
+# Examine overall distribution
+sanitation_clean %>%
+  count(quick_resolve) %>%
+  mutate(
+    percentage = round(n / sum(n) * 100, 1)
+  )
+
+```
+
+
+
+
+
+
+```{r timely closure by community, fig.width=10, fig.height=7}
+
+# Calculate percentage closed within seven days
+
+timely_by_community <- sanitation_clean %>%
+  group_by(COMMUNITY_AREA) %>%
+  summarise(
+    requests = n(),
+    pct_timely = mean(quick_resolve) * 100,
+    .groups = "drop"
+  ) %>%
+  filter(requests >= 100) %>%
+  arrange(pct_timely)
+
+# Select the 15 communities with lowest timely closure rates
+lowest_timely <- timely_by_community %>%
+  slice_head(n = 15)
+
+# Add community names
+lowest_timely <- lowest_timely %>%
+  mutate(
+    community_name = community_names[
+      as.character(COMMUNITY_AREA)
+    ]
+  )
+
+# Create graph
+ggplot(
+  lowest_timely,
+  aes(
+    x = reorder(community_name, pct_timely),
+    y = pct_timely
+  )
+) +
+  geom_col(fill = "#7851A9") +
+  geom_text(
+    aes(label = paste0(round(pct_timely, 1), "%")),
+    hjust = -0.2,
+    size = 3.5
+  ) +
+  coord_flip() +
+  labs(
+    title = "Communities with Lowest Seven-Day Closure Rates",
+    subtitle = "Chicago Sanitation Complaints, 2024–2025",
+    x = "Community Area",
+    y = "Complaints Closed Within Seven Days (%)",
+    caption = "Source: Chicago Data Portal"
+  ) +
+  theme_minimal() +
+  expand_limits(
+    y = max(lowest_timely$pct_timely) * 1.15
+  )
+
+```
+
+
+
+### Interpretation of Seven-Day Closure Rates
+
+
+The analysis indicates that approximately 66.4% of completed sanitation complaints were closed within seven
+days, while 33.6% required longer periods. However, substantial geographic differences were observed. East
+Garfield Park recorded the lowest seven-day closure rate among the communities examined, at approximately
+12.2%, followed by West Garfield Park (15.9%) and North Lawndale (17.2%). These rates were considerably
+below the overall rate of 66.4%. The findings are consistent with the geographic differences observed in
+median closure times and suggest that timely sanitation complaint closure varies substantially across
+Chicago communities. Nevertheless, differences in complaint characteristics and operational requirements
+should be considered before attributing these patterns to inequitable service delivery.
+
+
+# Decision Tree Classification
+
+This section develops two decision tree classification
+models to examine whether geographic location, sanitation
+complaint type and submission month help predict whether
+a service request is closed within seven days.
+
+The dependent variable is `quick_resolve`, which equals
+1 when a completed request was closed within seven days
+and 0 when closure required more than seven days.
+
+The models use an 80/20 training and testing split.
+Predictive performance will be evaluated using accuracy,
+sensitivity, specificity and confusion matrices.
+
+## Preparing the Classification Data
+
+
+```{r prepare ml-data}
+
+# Prepare dataset for decision tree classification
+
+library(lubridate)
+
+ml_data <- sanitation_clean %>%
+  mutate(
+    quick_resolve = factor(
+      quick_resolve,
+      levels = c(0, 1),
+      labels = c("No", "Yes")
+    ),
+    community_area = factor(COMMUNITY_AREA),
+    complaint_type = factor(SR_TYPE),
+    request_month = factor(month(created_datetime))
+  ) %>%
+  select(
+    quick_resolve,
+    community_area,
+    complaint_type,
+    request_month
+  ) %>%
+  na.omit()
+
+# Checking dataset dimensions
+
+dim(ml_data)
+
+# Examine outcome distribution
+
+ml_data %>%
+  count(quick_resolve) %>%
+  mutate(
+    percentage = round(n / sum(n) * 100, 1)
+  )
+
+```
+
+
+## Training and Testing Data- Decision Tree
+
+The classification dataset was randomly divided into
+training (80%) and testing (20%) subsets.
+
+The training dataset is used to develop the decision tree
+models, while the testing dataset is reserved for evaluating
+predictive performance on observations not used during
+model development.
+
+A random seed of 434 was used to ensure reproducibility.
+
+```{r train, test and split}
+
+# Setting seed for reproducibility
+
+set.seed(434)
+
+# Randomly select 80% of observations for training
+
+train_index <- sample(
+  seq_len(nrow(ml_data)),
+  size = floor(0.80 * nrow(ml_data))
+)
+
+# Create training dataset
+
+train_data <- ml_data[train_index, ]
+
+# Create testing dataset
+
+test_data <- ml_data[-train_index, ]
+
+# Check dimensions
+
+dim(train_data)
+dim(test_data)
+
+# Examine outcome distribution in each dataset
+
+train_data %>%
+  count(quick_resolve) %>%
+  mutate(percentage = round(n / sum(n) * 100, 1))
+
+test_data %>%
+  count(quick_resolve) %>%
+  mutate(percentage = round(n / sum(n) * 100, 1))
+
+```
+
+
+
+## Building Decision Tree Model 1: Community Area and Complaint Type
+
+The first decision tree classification model uses community
+area and sanitation complaint type to predict whether a
+completed service request was closed within seven days.
+
+This model examines whether geographic location and service
+category contain information useful for predicting timely
+closure.
+
+
+```{r decision tree-model 1}
+
+# Load decision tree package
+
+library(rpart)
+
+# Build model 1
+
+model1 <- rpart(
+  quick_resolve ~ community_area + complaint_type,
+  data = train_data,
+  method = "class",
+  control = rpart.control(
+    cp = 0.01,
+    minsplit = 50,
+    maxdepth = 5
+  )
+)
+
+# Display model summary
+
+print(model1)
+```
+
+
+### Decision Tree 1  Visualization
+
+The decision tree illustrates how community area and
+complaint type are used to classify sanitation requests
+according to whether they were closed within seven days.
+
+The tree's decision rules identify groups of requests
+with different predicted closure outcomes.
+
+
+
+```{r plot-model-1, fig.width=11, fig.height=7}
+
+# Load package for decision tree visualization
+
+library(rpart.plot)
+
+# Plot Model 1
+
+rpart.plot(
+  model1,
+  type = 2,
+  extra = 104,
+  fallen.leaves = TRUE,
+  box.palette = "Purples",
+  shadow.col = "gray",
+  nn = TRUE,
+  main = "Decision Tree Model 1: Sanitation Complaint Closure"
+)
+
+```
+
+
+
+### Interpretation of Model 1
+
+The first decision tree model identifies community area as
+the initial split to classify sanitation complaints
+according to whether they were closed within seven days.
+
+The model separates communities into groups with
+substantially different closure patterns. One terminal node (4)
+contains approximately 10% of training observations and
+has a seven day closure rate of approximately 21%, while
+another (3) contains approximately 63% of observations and
+has a closure rate of approximately 81%.
+
+Complaint type provides an additional distinction within
+one group of communities. Missed garbage pick up complaints
+were more likely to be classified as closed within seven
+days than fly dumping complaints or sanitation code
+violations in that branch.
+
+These results suggest that geographic location and
+complaint type are associated with timely closure.
+However, the model identifies possible relationships
+rather than establishing the causes of differences in
+service delivery.
+
+
+## Model 1: Predictive Performance
+
+Model 1 was evaluated using the testing dataset,
+which contains observations not used during training.
+
+Predictive performance was assessed using a confusion
+matrix, overall accuracy, sensitivity and specificity.
+
+
+
+```{r evaluate model-1}
+
+# Generate predictions using the testing dataset
+
+pred1 <- predict(
+  model1,
+  newdata = test_data,
+  type = "class"
+)
+
+# Create confusion matrix
+
+conf_matrix1 <- table(
+  Actual = test_data$quick_resolve,
+  Predicted = pred1
+)
+
+# Display confusion matrix
+
+conf_matrix1
+
+# Calculate accuracy
+
+accuracy1 <- mean(
+  pred1 == test_data$quick_resolve
+)
+
+# Calculate sensitivity (correctly predicting Yes)
+
+sensitivity1 <- conf_matrix1["Yes", "Yes"] /
+  sum(conf_matrix1["Yes", ])
+
+# Calculate specificity (correctly predicting No)
+
+specificity1 <- conf_matrix1["No", "No"] /
+  sum(conf_matrix1["No", ])
+
+
+# Display performance metrics
+
+data.frame(
+  Accuracy = round(accuracy1, 3),
+  Sensitivity = round(sensitivity1, 3),
+  Specificity = round(specificity1, 3)
+)
+
+```
+
+### Interpretation of Model 1 Performance
+
+Model 1 achieved an overall classification accuracy of
+approximately 74.7% on the testing dataset, exceeding
+the baseline accuracy of approximately 66.4% obtained
+by predicting the majority outcome for every request.
+
+The model demonstrated  strong sensitivity
+(82.8%), correctly identifying most complaints that
+were closed within seven days.
+
+However, specificity was lower (58.9%), indicating
+that the model was less effective at identifying
+complaints that required longer closure periods.
+
+Specifically, 2,014 complaints that actually took
+longer than seven days were incorrectly predicted
+to close within seven days.
+
+These findings suggest that community area and complaint
+type provide useful predictive information, but the
+model has limitations when identifying potentially
+delayed sanitation complaints.
+
+
+
+## Model 2: Adding Submission Month (Seasonal variance)
+
+The second decision tree model expands Model 1 by
+including the month in which the sanitation complaint
+was submitted.
+
+This additional variable allows the model to consider
+potential seasonal differences in service request
+closure patterns.
+
+Both models use the same training and testing datasets
+to ensure a consistent comparison of predictive performance.
+
+
+
+
+```{r decision tree-model 2}
+
+# Build Model 2 with submission month
+
+model2 <- rpart(
+  quick_resolve ~ community_area + complaint_type + request_month,
+  data = train_data,
+  method = "class",
+  control = rpart.control(
+    cp = 0.01,
+    minsplit = 50,
+    maxdepth = 5
+  )
+)
+
+# Display Model 2 summary
+
+print(model2)
+
+```
+
+
+### Decision Tree Visualization: Model 2
+
+The second decision tree incorporates submission month
+in addition to community area and complaint type.
+
+This model allows the analysis to examine whether
+seasonal differences provide additional predictive
+information about timely sanitation complaint closure.
+
+
+```{r plot-model-2, fig.width=12, fig.height=8}
+
+# Visualize Model 2
+
+rpart.plot(
+  model2,
+  type = 2,
+  extra = 104,
+  fallen.leaves = TRUE,
+  box.palette = "Purples",
+  shadow.col = "gray",
+  nn = TRUE,
+  main = "Decision Tree Model 2: Including Submission Month"
+)
+
+```
+
+
+### Interpretation of Model 2
+
+Model 2 incorporates submission month in addition to
+community area and complaint type.
+
+Similar to Model 1, community area is selected as the
+initial splitting variable, indicating that geographic
+location is useful for distinguishing sanitation complaint
+closure patterns.
+
+The expanded model also identifies differences associated
+with submission month. Within one branch of the decision
+tree, complaints submitted between June and September
+had a lower probability of being closed within seven days.
+
+These findings suggest that seasonal timing may provide
+additional predictive information beyond community area
+and complaint type.
+
+However, the model identifies associations rather than
+causal relationships. Its' predictive performance must
+be evaluated using the testing dataset before determining
+whether the additional variable improves classification.
+
+
+## Model 2: Predictive Performance
+
+Model 2 was evaluated using the same testing dataset
+as Model 1 to allow a direct comparison of predictive
+performance.
+
+Accuracy, sensitivity  and specificity were calculated
+using the resulting confusion matrix.
+
+
+```{r evaluate-model 2}
+
+# Generate predictions using Model 2
+
+pred2 <- predict(
+  model2,
+  newdata = test_data,
+  type = "class"
+)
+
+# Create confusion matrix
+
+conf_matrix2 <- table(
+  Actual = test_data$quick_resolve,
+  Predicted = pred2
+)
+
+# Display confusion matrix
+
+conf_matrix2
+
+# Calculate accuracy
+accuracy2 <- mean(
+  pred2 == test_data$quick_resolve
+)
+
+# Calculate sensitivity
+
+sensitivity2 <- conf_matrix2["Yes", "Yes"] /
+  sum(conf_matrix2["Yes", ])
+
+# Calculate specificity
+
+specificity2 <- conf_matrix2["No", "No"] /
+  sum(conf_matrix2["No", ])
+
+# Display performance metrics
+
+data.frame(
+  Accuracy = round(accuracy2, 3),
+  Sensitivity = round(sensitivity2, 3),
+  Specificity = round(specificity2, 3)
+)
+
+```
+
+
+## Comparison of Decision Tree Models
+
+The two decision tree models were evaluated using the
+same testing dataset to compare their predictive
+performance.
+
+Model 1 included community area and complaint type,
+while Model 2 additionally incorporated submission month.
+
+
+
+
+```{r compare-models}
+
+# Create model comparison table
+
+model_comparison <- data.frame(
+  Model = c("Model 1", "Model 2"),
+  Accuracy = c(accuracy1, accuracy2),
+  Sensitivity = c(sensitivity1, sensitivity2),
+  Specificity = c(specificity1, specificity2)
+)
+
+# Format results as percentages
+
+model_comparison <- model_comparison %>%
+  mutate(
+    across(
+      c(Accuracy, Sensitivity, Specificity),
+      ~ round(.x * 100, 2)
+    )
+  )
+
+# Display formatted table
+
+knitr::kable(
+  model_comparison,
+  caption = "Comparison of Decision Tree Classification Models"
+)
+
+```
+
+
+### Interpretation of Model Comparison
+
+Model 2 achieved a slightly higher overall accuracy
+(76.15%) than Model 1 (74.73%), suggesting that including
+submission month provides additional predictive information.
+
+Model 2 also demonstrated higher sensitivity (86.94%),
+indicating improved identification of complaints closed
+within seven days.
+
+However, Model 2 had lower specificity (54.96%) compared
+with Model 1 (58.90%). This indicates that the expanded
+model was less effective at identifying complaints that
+required longer closure periods.
+
+Although Model 2 performed better in terms of overall
+accuracy, Model 1 demonstrated stronger performance in
+identifying delayed complaints.
+
+Given my project's interest in geographic differences
+and potentially extended service closure times, this
+tradeoff is particularly relevant.
+
+Overall, the results suggest that community area,
+complaint type and submission month contain useful
+predictive information, but neither model perfectly
+identifies complaints that experience longer closure times.
+
+
+
+
+# Equity, Fairness and Public Administration Implications
+
+
+## Geographic Equity in Sanitation Service Delivery
+
+My analysis identified substantial geographic differences
+in recorded sanitation complaint closure times across
+Chicago community areas. North Lawndale, East Garfield Park,
+and West Garfield Park experienced particularly long median
+closure times compared with the overall median of
+approximately 3.7 days.
+
+These findings raise important questions about geographic
+equity in municipal service delivery. Timely sanitation
+services contribute to neighborhood conditions, public
+health and residents' confidence in local government.
+Consequently, persistent differences in closure times
+may warrant further examination by public administrators.
+
+However, geographic differences alone do not establish
+that certain communities receive inequitable treatment.
+The analysis does not directly measure neighborhood income,
+municipal resource allocation, staffing levels, or the
+complexity of individual sanitation complaints.
+
+Therefore, the results should be interpreted as evidence
+of differences in recorded service closure times rather
+than proof of intentional neglect or discriminatory
+service delivery.
+
+
+## Potential Factors Contributing to Geographic Differences
+
+
+Several factors may contribute to the observed differences
+in sanitation complaint closure times.
+
+First, sanitation complaint categories involve different
+operational requirements. Fly dumping complaints may require
+more specialized equipment or additional cleanup resources,
+while sanitation code violations may involve inspections
+or enforcement procedures.
+
+Second, differences in the volume and geographic
+distribution of complaints may affect municipal service
+delivery. Communities with higher concentrations of
+requests may face different operational demands.
+
+Third, seasonal conditions may influence service
+requirements and response patterns. The second
+decision tree model identified submission month as an
+additional predictor, suggesting that timing may provide
+useful information about complaint closure patterns.
+
+These explanations are plausible but were not directly
+tested as causal mechanisms in this study. Additional
+operational data would be necessary to determine the
+specific factors contributing to geographic differences.
+
+
+## Limitations of Administrative 311 Data
+
+Although Chicago's 311 dataset provides valuable
+information about municipal service requests, several
+limitations should be considered.
+
+First, 311 records reflect reported concerns rather than
+all sanitation problems occurring throughout the city.
+Differences in residents' awareness of the 311 system,
+access to technology and willingness to report concerns
+may influence the number and types of requests recorded.
+
+Second, closure dates represent administrative records
+and may not always correspond to the actual completion
+of sanitation related work.
+
+Third, the primary analysis includes completed requests
+with valid dates and community area information. Requests
+that remained open or lacked necessary information were
+excluded from the closure time analysis.
+
+Finally, it's very important to note the analysis does not 
+incorporate socioeconomic or demographic data. As a result, 
+it cannot establish whether the observed geographic differences 
+are associated with neighborhood income or 
+other demographic characteristics.
+
+These limitations should be considered when interpreting
+the findings and identifying opportunities for further
+research.
+
+
+## Responsible Use of Predictive Models
+
+The decision tree models demonstrate how administrative
+data can be used to identify patterns associated with
+timely sanitation complaint closure.
+
+However, predictive models should be applied cautiously
+in public administration.
+
+For example, using historical closure patterns to
+prioritize future service requests could unintentionally
+reinforce existing differences in service delivery if
+communities with historically slower closure times
+continue to receive inadequate attention.
+
+Additionally, both models demonstrated limitations
+in identifying complaints that required longer closure
+periods. This is particularly important because
+incorrectly predicting timely closure could reduce
+the usefulness of the models for identifying requests
+that may require additional attention.
+
+Rather than using these models to automatically determine
+service priorities, municipal administrators could use
+them as supplementary tools for monitoring closure
+patterns and identifying areas warranting further review.
+
+Human oversight, transparent decision making and
+periodic evaluation would be important safeguards
+when applying predictive analytics to municipal services.
+
+
+
+# Conclusions and Recommendations
+
+
+## Conclusions
+
+My study examined geographic differences in sanitation related
+311 service request closure times across Chicago community areas
+during 2024 and 2025. The analysis included 72,562 completed
+service requests involving fly dumping complaints, missed garbage
+pick up complaints and sanitation code violations.
+
+The findings indicate substantial geographic differences in
+recorded closure times. While the overall median closure time
+was approximately 3.7 days, North Lawndale, East Garfield Park,
+and West Garfield Park experienced significant longer median
+closure times of 41.9, 34.7 and 30.7 days, respectively.
+
+The seven day closure analysis further highlighted these
+differences. Approximately 66.4% of completed sanitation
+complaints were closed within seven days overall, compared
+with substantially lower percentages in several West Side
+communities.
+
+The decision tree models provided additional insight into
+factors associated with timely closure. Both models identified
+community area as the initial split variable, while
+complaint type and submission month contributed additional
+predictive information.
+
+Model 2 achieved slightly higher overall accuracy (76.2%)
+than Model 1 (74.7%). However, Model 1 demonstrated better
+specificity, indicating stronger performance in identifying
+complaints that required longer closure periods.
+
+Taken together, the findings suggest that geographic location,
+complaint characteristics and submission timing are associated
+with differences in recorded sanitation complaint closure times.
+
+However, the results do not establish the causes of these
+differences or demonstrate that particular communities
+experienced intentional neglect or unfair discriminatory treatment.
+
+## Recommendations
+
+Based on the findings, several opportunities for improving
+municipal service monitoring and transparency are identified.
+
+**1. Monitor geographic differences in service closure times.**
+
+Chicago administrators could periodically examine median
+closure times and seven day closure rates across community
+areas to identify locations experiencing consistently
+longer closure periods.
+
+**2. Consider complaint characteristics when evaluating service
+performance.**
+
+Because sanitation complaint categories may involve different
+operational requirements, service performance comparisons
+should account for complaint type rather than relying
+exclusively on overall community level averages.
+
+**3. Review communities experiencing prolonged closure times.**
+
+Communities with consistently longer recorded closure times
+could be prioritized for additional operational review to
+better understand whether staffing, service demand,
+administrative procedures, or other factors contribute
+to the observed differences.
+
+**4. Use predictive analytics as a supplementary monitoring tool.**
+
+Decision tree models may help identify patterns associated
+with delayed service requests. However, their limitations,
+particularly in correctly identifying complaints that take
+longer than seven days, suggest that predictive results
+should supplement rather than replace administrative judgment.
+
+**5. Improve transparency and public reporting.**
+
+Publishing accessible community level service performance
+summaries could help residents and public administrators
+better understand geographic patterns in sanitation
+service delivery.
+
+## Final Reflection
+
+My analysis demonstrates the value of publicly available
+administrative data for examining municipal service delivery.
+By combining descriptive statistics, data visualization,
+and decision tree classification techniques, the project identified
+meaningful geographic differences in recorded sanitation
+complaint closure times.
+
+Although additional operational and demographic information
+would be necessary to determine the causes of these
+differences, the findings provide a useful starting point
+for further evaluation of geographic equity and service
+delivery practices in Chicago.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
