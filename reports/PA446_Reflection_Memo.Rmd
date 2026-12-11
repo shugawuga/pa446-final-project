@@ -52,6 +52,8 @@ Although the findings revealed substantial geographic differences in recorded cl
 
 Additionally, 311 records reflect problems reported by residents themselves rather than all sanitation issues occurring throughout Chicago. Differences in access to reporting systems, awareness of municipal services and willingness to submit complaints may influence the data.
 
+For city officials and community organizations, these findings highlight the value of examining sanitation service closure times across neighborhoods rather than relying only on citywide averages. While the analysis does not establish why certain communities experience longer closure times, the differences identified suggest opportunities for further operational review. Regularly monitoring community-level service performance could help administrators identify emerging patterns, improve transparency and determine where additional investigation and analysis may be warranted.
+
 The project also raised questions about the responsible use of predictive models. If municipal administrators relied exclusively on historical patterns when prioritizing future requests, they could unintentionally reinforce existing differences in service delivery.
 
 Consequently, I believe predictive analytics should support administrative judgment and service monitoring rather than replace human oversight or determine service priorities automatically.

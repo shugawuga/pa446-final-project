@@ -92,6 +92,24 @@ Open the `.Rproj` file in RStudio.
 
 Ensure that the project root is the working directory.
 
+### API Exploration 
+
+The script `scripts/00_explore_311_api.R` demonstrates
+programmatic access to the Chicago 311 API and identifies
+sanitation related request categories.
+
+Run from the project root:
+
+```r
+source("scripts/00_explore_311_api.R")
+
+```
+
+This exploratory script retrieves an API sample.
+The full analytical dataset was obtained through a filtered
+CSV export and is reproduced using the cleaning script.
+
+
 ### Step 2: Prepare the Data
 
 Run the cleaning script:
@@ -172,6 +190,25 @@ allocation, or other operational factors.
 - Rendered HTML report.
 - GitHub repository with documentation.
 - Separate reflection memo.
+
+
+## Use of AI-Assisted Tools
+
+Microsoft Copilot was used throughout the project as a
+technical learning and troubleshooting resource.
+
+AI assistance was particularly useful during data acquisition,
+debugging R code, resolving API connection errors (it was very challenging), 
+interpreting machine learning output and organizing the reproducible workflow.
+
+AI assisted tools were also used to help draft and refine explanatory text 
+and project documentation.
+
+The code was executed and tested in RStudio and analytical
+results were reviewed and interpreted as part of the project.
+The final findings and conclusions are based on the Chicago
+311 dataset rather than AI generated data.
+
 
 ## Author
 
