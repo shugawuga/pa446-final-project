@@ -1,0 +1,72 @@
+---
+title: "PA 446 Final Project Reflection Memo"
+author: "Pablo R Valenzuela"
+date: "December 2026"
+output:
+  pdf_document:
+    toc: false
+    number_sections: false
+geometry: margin=1in
+fontsize: 11pt
+---
+
+# Reflection on the Final Project
+
+## Project Motivation and Learning Experience
+
+For my PA 446 final project, I examined geographic differences in sanitation-related 311 service request closure times across Chicago communities. I selected this topic because I have long been interested in how municipal services are delivered across neighborhoods and whether certain communities experience longer delays than others. In particular, I wanted to explore whether publicly available administrative data could help identify patterns that might raise questions about geographic equity in service delivery.
+
+What initially appeared to be a relatively straightforward project became a valuable learning experience involving data acquisition, cleaning, visualization, machine learning, and reproducible reporting. Although I had gained familiarity with these techniques throughout the semester, bringing them together in a single project required considerably more planning, troubleshooting and interpretation than I initially anticipated.
+
+One of the most rewarding aspects of the project was discovering that the data revealed meaningful geographic differences in recorded sanitation complaint closure times. For example, North Lawndale, East Garfield Park and West Garfield Park experienced substantially longer median closure times than the overall median across Chicago communities. These findings were particularly interesting because they related directly to the concerns that originally motivated my research question.
+
+However, the project also reinforced the importance of distinguishing between identifying patterns and explaining their causes. Although the analysis revealed substantial differences, the available data did not establish whether those differences resulted from municipal resource allocation, service complexity, socioeconomic conditions, or other factors.
+
+## Technical Challenges and Problem Solving
+
+The most challenging part of the project was obtaining the data from the Chicago Data Portal. I initially attempted to retrieve sanitation-related service requests through the portal's API using R. Although some requests worked successfully, others produced connection errors, timeouts and server errors. This was frustrating because the dataset was publicly available, yet accessing the specific records needed for the analysis proved considerably more complicated than I initially expected.
+
+After several attempts, I adopted a more practical approach by downloading a filtered CSV containing the relevant sanitation complaints while retaining the API-based exploration as part of the acquisition process. This experience helped me understand that working with real administrative data often requires flexibility and troubleshooting rather than simply following a predetermined sequence of commands.
+
+Data cleaning also provided an important learning opportunity. The original dataset contained 72,819 observations, but the final analytical dataset included 72,562 completed requests. Understanding why observations were excluded required examining request statuses, missing values, and the criteria used to calculate closure times. Reconciling these differences reinforced the importance of documenting analytical decisions and ensuring that results can be reproduced.
+
+Another challenge involved managing the relationship between R scripts, R Markdown documents and saved datasets. Initially, I did not fully appreciate why code that worked in the RStudio Console might fail when knitting a document. Through this project, I developed a better understanding of working directories, relative file paths and the importance of creating a reproducible workflow that does not depend on objects stored in an active RStudio session.
+
+## Data Visualization and Machine Learning
+
+The visualization component was among the most interesting parts of the project. Comparing median closure times across sanitation complaint categories and Chicago community areas helped transform a large administrative dataset into findings that were easier to understand and communicate.
+
+I was particularly interested in the geographic patterns revealed by the analysis. The differences in closure times across communities were much larger than I had anticipated, especially when comparing several West Side communities with the overall median. Creating visualizations helped me recognize that the choice of summary statistic matters. Because closure times were right-skewed, the median provided a more useful measure of typical closure time than the mean.
+
+The machine learning component also strengthened my understanding of decision-tree classification. I developed two models predicting whether sanitation complaints were closed within seven days. The first model used community area and complaint type, while the second added submission month.
+
+Although the second model achieved slightly higher overall accuracy, it performed less effectively at identifying complaints that took longer than seven days. This was an important lesson because it demonstrated that higher accuracy does not necessarily mean a model is better suited to a particular public administration objective.
+
+I also became more comfortable interpreting decision-tree branches, confusion matrices, sensitivity, and specificity. Rather than focusing exclusively on whether the models produced accurate predictions, I began considering what those predictions meant for understanding municipal service delivery.
+
+## Ethics, Equity and Limitations
+
+This project reinforced the importance of ethical considerations when using administrative data and predictive analytics in public administration.
+
+Although the findings revealed substantial geographic differences in recorded closure times, I recognized that these patterns should not automatically be interpreted as evidence of intentional neglect or discriminatory service delivery. The dataset did not include information about neighborhood income, staffing levels, municipal resources, or the operational complexity of individual complaints.
+
+Additionally, 311 records reflect problems reported by residents themselves rather than all sanitation issues occurring throughout Chicago. Differences in access to reporting systems, awareness of municipal services and willingness to submit complaints may influence the data.
+
+The project also raised questions about the responsible use of predictive models. If municipal administrators relied exclusively on historical patterns when prioritizing future requests, they could unintentionally reinforce existing differences in service delivery.
+
+Consequently, I believe predictive analytics should support administrative judgment and service monitoring rather than replace human oversight or determine service priorities automatically.
+
+## Overall Reflection
+
+Looking back on the semester, I recognize that my understanding of R, data analysis and reproducible reporting has improved considerably. At the beginning of the course, many programming concepts felt unfamiliar and I often needed guidance to understand how individual functions worked or why certain errors occurred.
+
+Throughout the semester, I became more comfortable working with datasets, interpreting code, creating visualizations and troubleshooting technical problems. This final project brought those skills together and helped me appreciate how coding can support meaningful public administration research.
+
+I also learned the value of seeking technical guidance while taking responsibility for understanding the analytical process and interpreting the results. Working through errors, asking questions and revisiting unfamiliar concepts were important parts of my rewarding learning experience.
+
+Perhaps most importantly, this project demonstrated how publicly available data can be used to investigate questions about government operations and service delivery. While the analysis did not establish the causes of the geographic differences observed, it provided a foundation for asking more informed questions and identifying areas that may warrant further examination.
+
+Overall, this class has increased my confidence in using coding and data analysis as tools for public administration research. I still have much to learn, but I now feel better equipped to approach unfamiliar datasets, work through technical challenges and communicate analytical findings in a thoughtful and responsible manner.
+
+I also want to acknowledge that I relied on AI-assisted technical guidance throughout the project, particularly when troubleshooting code, interpreting errors, and organizing the reproducible workflow. This support helped me better understand the process, while reinforcing the importance of reviewing the code and validating the results. 
+
